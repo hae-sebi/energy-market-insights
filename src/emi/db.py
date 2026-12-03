@@ -137,6 +137,22 @@ def read_observations(
     return pd.Series([v for _, v in rows], index=index, dtype="float64", name=series_key)
 
 
+def last_timestamp(
+    conn: sqlite3.Connection, series_key: str, resolution: str
+) -> pd.Timestamp | None:
+    """Start of the newest stored interval of a series (UTC), or ``None`` if it is empty.
+
+    ``ingest`` uses this to continue where the last download stopped instead of
+    fetching the whole history again.
+    """
+    # MAX() over no rows returns a single row containing NULL (-> None in Python).
+    (ts,) = conn.execute(
+        "SELECT MAX(ts_utc) FROM observations WHERE series_key = ? AND resolution = ?",
+        (series_key, resolution),
+    ).fetchone()
+    return None if ts is None else pd.Timestamp(ts, unit="ms", tz="UTC")
+
+
 def _to_ms(ts: pd.Timestamp) -> int:
     """Timezone-aware timestamp -> UTC epoch milliseconds."""
     ts = pd.Timestamp(ts)

@@ -86,6 +86,13 @@ def test_read_rejects_naive_timestamp(conn):
         db.read_observations(conn, "price", "hour", start=pd.Timestamp("2026-01-01"))
 
 
+def test_last_timestamp(conn):
+    assert db.last_timestamp(conn, "price", "hour") is None  # nothing stored yet
+    db.upsert_observations(conn, "price", "hour", [(T0, 1.0), (T0 + 2 * H, 2.0), (T0 + H, 3.0)])
+    db.upsert_observations(conn, "price", "quarterhour", [(T0 + 5 * H, 4.0)])  # other resolution
+    assert db.last_timestamp(conn, "price", "hour") == pd.Timestamp("2026-01-01 02:00", tz="UTC")
+
+
 def test_unknown_series_is_rejected(conn):
     with pytest.raises(sqlite3.IntegrityError):
         db.upsert_observations(conn, "no_such_series", "hour", [(T0, 1.0)])
